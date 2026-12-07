@@ -4,6 +4,7 @@
 ![NumPy](https://img.shields.io/badge/NumPy-Vectorized%203D-013243?style=for-the-badge&logo=numpy&logoColor=white)
 ![pygame-ce](https://img.shields.io/badge/pygame--ce-2.5%2B-44B78B?style=for-the-badge)
 ![FFmpeg](https://img.shields.io/badge/FFmpeg-1080x1920%20Export-007808?style=for-the-badge&logo=ffmpeg&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)
 
 Coleção de animações **3D procedurais em ASCII e Micro-ASCII** feitas do zero em **Python + NumPy + pygame-ce**, sem modelos externos ou shaders OpenGL. Cada projeto foi projetado no formato vertical **9:16 (`1080×1920`)** com efeito *double-bloom*, partículas em tempo real e um painel inferior mostrando o próprio código-fonte rolando durante a execução.
 
@@ -48,6 +49,7 @@ flowchart LR
     D --> E["Trail + Double Bloom (pygame-ce)"]
     E --> F["Painel Inferior (CodeScroller 9:16)"]
     F --> G["Janela 540x960 ou Export MP4 1080x1920 (FFmpeg)"]
+
 ```
 
 1. **Geometria Procedural / Shader Analítico:** cilindros, cones, esferas e campos de plasma são gerados com equações paramétricas (`np.meshgrid`) sem carregar arquivos `.obj` ou texturas.
@@ -60,9 +62,9 @@ flowchart LR
 
 ## Pré-requisitos
 
-- **Python 3.10+**
-- **NumPy** e **pygame-ce**
-- **FFmpeg** no `PATH` *(opcional — necessário apenas para exportar vídeos `.mp4` com `--export`)*
+* **Python 3.10+**
+* **NumPy** e **pygame-ce**
+* **FFmpeg** no `PATH` *(opcional — necessário apenas para exportar vídeos `.mp4` com `--export`)*
 
 ---
 
@@ -74,6 +76,7 @@ flowchart LR
 git clone https://github.com/leonardolyrio/ascii-art.git
 cd ascii-art
 pip install -r requirements.txt
+
 ```
 
 ### 2. Rodar a prévia interativa (janela 9:16)
@@ -87,15 +90,17 @@ python santa_sleigh/santa_sleigh.py
 
 # Globo de Neve
 python snow_globe/snow_globe.py
+
 ```
 
 **Controles durante a execução:**
-- `Space` — Pausar / Retomar
-- `R` — Reiniciar animação do zero
-- `G` *(Globo de Neve)* — Sacudir a neve manualmente
-- `F` *(Trenó)* — Soltar rajada extra de poeira estelar
-- `S` — Salvar screenshot `.png`
-- `Esc` — Fechar
+
+* `Space` — Pausar / Retomar
+* `R` — Reiniciar animação do zero
+* `G` *(Globo de Neve)* — Sacudir a neve manualmente
+* `F` *(Trenó)* — Soltar rajada extra de poeira estelar
+* `S` — Salvar screenshot `.png`
+* `Esc` — Fechar
 
 ### 3. Exportar vídeo em Full HD Vertical (`1080×1920`, H.264 CRF 14)
 
@@ -105,6 +110,7 @@ Se ainda não tiver o FFmpeg no Windows, instale com `winget install Gyan.FFmpeg
 python gargantua/black_hole.py --export gargantua_reels.mp4
 python santa_sleigh/santa_sleigh.py --export santa_sleigh_reels.mp4
 python snow_globe/snow_globe.py --export merry_christmas_reels.mp4
+
 ```
 
 ---
@@ -126,6 +132,14 @@ ascii-art/
 │   ├── merry_christmas_reels.mp4
 │   └── preview.gif
 ├── .gitignore
+├── LICENSE
 ├── requirements.txt
 └── README.md
+
 ```
+
+---
+
+## Licença
+
+Este projeto está sob a licença **MIT**. Consulte o arquivo [`LICENSE`](LICENSE) para mais detalhes (`Copyright (c) 2026 Leonardo Lyrio`).
