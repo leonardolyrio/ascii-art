@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+globo_de_neve_*.png
+santa_sleigh_*.png
+gargantua_*.png
+# *.mp4  # Descomente esta linha caso não queira subir os arquivos MP4 para o GitHub
