@@ -71,7 +71,7 @@ flowchart LR
 ### 1. Clonar o repositório e instalar dependências
 
 ```bash
-git clone [https://github.com/](https://github.com/)[SEU-USUARIO]/ascii-art.git
+git clone https://github.com/leonardolyrio/ascii-art.git
 cd ascii-art
 pip install -r requirements.txt
 ```
