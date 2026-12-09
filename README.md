@@ -27,12 +27,12 @@ Coleção de animações **3D procedurais em ASCII e Micro-ASCII** feitas do zer
 - **Motor separado:** `black_hole.py` usa o `ascii_engine.py` da mesma pasta (renderização, bloom, painel de código e export).
 
 ### 2. `santa_sleigh/` — Trenó com Renas & Floresta
-- **Céu noturno e lua crescente 3D:** estrelas cintilantes, neve caindo devagar e uma floresta de **13 pinheiros em camadas** + vegetação sobre colinas nevadas na base.
-- **Trenó e renas animadas:** trenó vermelho e dourado com saco de presentes e Papai Noel, puxado por duas renas com pernas galopando em tempo real e o nariz brilhante do Rudolph na frente.
+- **Céu noturno e lua crescente 3D:** lua crescente grande com halo, aurora suave que se move em loop, estrelas cintilantes, neve caindo devagar e uma floresta de **pinheiros em camadas e tamanhos variados** (três fileiras com névoa de profundidade) sobre colinas nevadas.
+- **Trenó e renas animadas:** trenó (maior em cena e já em voo no primeiro frame) vermelho e dourado com saco de presentes e Papai Noel, puxado por duas renas com pernas galopando em tempo real e o nariz brilhante do Rudolph na frente.
 - **Poeira estelar:** rastro dourado contínuo atrás dos patins do trenó usando buffer de *trail*.
 
 ### 3. `snow_globe/` — Globo de Neve Natalino
-- **Construção em camadas por linha do tempo:** a base de madeira e ouro sobe primeiro, depois crescem o pinheiro decorado e a casinha com janela acesa, a cúpula de vidro com reflexo se fecha por cima e só então a neve e a fumaça da chaminé começam a cair lá dentro.
+- **Construção em camadas por linha do tempo:** a base de madeira e ouro sobe primeiro, depois crescem o pinheiro decorado e a casinha com janela acesa, a esfera de vidro com reflexos e brilho quente da casinha se fecha por cima, tudo montado em cerca de 1,5 s (o globo já aparece no primeiro frame) e só então a neve e a fumaça da chaminé começam a cair lá dentro.
 - **Rajada de neve e mensagem:** vórtex automático (ou sob demanda com a tecla `G`) que gira os flocos em 3D dentro da esfera, encerrando com `"M E R R Y   C H R I S T M A S   <3"` digitado abaixo da base.
 
 ---
