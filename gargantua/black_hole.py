@@ -1,9 +1,9 @@
 """
 Gargantua in ASCII: light rays are traced around a black hole.
 
-    python gargantua.py                      preview window
-    python gargantua.py --shot 0,1,3,8,11    PNG frames
-    python gargantua.py --export reel.mp4    1080x1920 video (needs ffmpeg)
+    python black_hole.py                      preview window
+    python black_hole.py --shot 0,1,3,8,11    PNG frames
+    python black_hole.py --export reel.mp4    1080x1920 video (needs ffmpeg)
 """
 
 import pygame
