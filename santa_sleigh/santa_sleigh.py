@@ -32,8 +32,8 @@ LOOP_DURATION = 18.0
 FPS = 30
 
 # Timeline (seconds)
-T_SKY = (0.2, 2.0)                      # Moon & snowy hills appear
-T_FLIGHT_IN = 1.6                       # Sleigh & reindeer enter from the left
+T_SKY = (-1.5, 0.3)                     # Moon & snowy hills appear
+T_FLIGHT_IN = -1.2                      # Sleigh & reindeer enter from the left
 
 # ASCII character ramps (dark -> bright)
 RAMPS = [
@@ -94,6 +94,7 @@ WHITE = np.array([1.0, 1.0, 1.0], dtype=np.float32)
 
 FOCAL = 2.65
 CENTER_Y = 0.47
+SLEIGH_SCALE = 1.25
 
 
 def smoothstep(x):
@@ -108,10 +109,10 @@ def progress(t, start, end):
 # ==============================================================================
 # 3D Geometry Builders (Moon, Hills, Sleigh, Reindeer)
 # ==============================================================================
-def build_moon(cx=0.62, cy=0.58, cz=1.15, radius=0.30):
+def build_moon(cx=-0.50, cy=1.02, cz=1.15, radius=0.34):
     """Creates a 3D crescent moon by carving an offset sphere from a disc/sphere."""
-    u = np.linspace(-radius, radius, 44)
-    v = np.linspace(-radius, radius, 44)
+    u = np.linspace(-radius, radius, 70)
+    v = np.linspace(-radius, radius, 70)
     U, V = np.meshgrid(u, v)
     r2 = U**2 + V**2
     # Crescent mask: inside main circle, outside shifted circle
@@ -144,14 +145,15 @@ def build_forest_and_vegetation():
     pts, norms, mats, parts = [], [], [], []
     rng = np.random.default_rng(2026)
 
-    # 13 pine trees at varied x, z, and scales
-    tree_specs = [
-        (-1.38, 0.45, 0.92), (-1.12, 0.85, 1.05), (-0.86, 0.28, 0.78),
-        (-0.58, 0.95, 1.12), (-0.34, 0.42, 0.84), (-0.08, 1.05, 0.98),
-        (0.18, 0.35, 0.76),  (0.42, 0.88, 1.08),  (0.68, 0.32, 0.85),
-        (0.92, 0.95, 1.02),  (1.16, 0.40, 0.88),  (1.38, 0.78, 0.96),
-        (-0.72, 0.62, 0.90),
+    rows_spec = [  # (z, scale range, spacing, jitter)
+        (1.15, (0.55, 0.80), 0.24, 0.07),
+        (0.80, (0.75, 1.05), 0.26, 0.08),
+        (0.40, (1.05, 1.50), 0.52, 0.14),
     ]
+    tree_specs = []
+    for tz, (s0, s1), step, jit in rows_spec:
+        for tx in np.arange(-1.55, 1.56, step):
+            tree_specs.append((float(tx + rng.uniform(-jit, jit)), tz + float(rng.uniform(-0.08, 0.08)), float(rng.uniform(s0, s1))))
     pid_counter = 60
     for tx, tz, sc in tree_specs:
         ty0 = -0.82 + 0.09 * np.sin(tx * 2.1 + 0.5) + 0.05 * np.cos(tz * 3.0 + tx)
@@ -167,10 +169,12 @@ def build_forest_and_vegetation():
         pid_counter += 1
 
         # 3 layered pine cones
+        fat = float(rng.uniform(0.85, 1.2))
         tiers = [
-            (0.07 * sc, 0.24 * sc, 0.16 * sc, 0.03 * sc),
-            (0.18 * sc, 0.36 * sc, 0.125 * sc, 0.025 * sc),
-            (0.29 * sc, 0.48 * sc, 0.085 * sc, 0.0),
+            (0.06 * sc, 0.22 * sc, 0.19 * sc * fat, 0.04 * sc),
+            (0.15 * sc, 0.33 * sc, 0.15 * sc * fat, 0.03 * sc),
+            (0.25 * sc, 0.43 * sc, 0.11 * sc * fat, 0.02 * sc),
+            (0.34 * sc, 0.54 * sc, 0.07 * sc * fat, 0.0),
         ]
         for yb, yt, rb, rt in tiers:
             th = np.linspace(0, 2 * np.pi, 22, endpoint=False)
@@ -396,21 +400,22 @@ def flight_pose(t):
     # curving toward the camera in the middle and rising toward the moon
     u = np.clip((t - T_FLIGHT_IN) / (LOOP_DURATION - T_FLIGHT_IN - 0.6), 0.0, 1.0)
     x = -1.55 + u * 3.15
-    y = 0.05 + 0.24 * np.sin(u * np.pi * 1.35) + 0.18 * (u**1.6)
-    z = 0.35 - 0.55 * np.sin(u * np.pi)
+    y = -0.26 + 0.20 * np.sin(u * np.pi * 1.35) + 0.16 * (u**1.6)
+    z = 0.55 - 0.45 * np.sin(u * np.pi)
     # Approximate tangent for heading
     du = 0.01
     u2 = min(1.0, u + du)
     x2 = -1.55 + u2 * 3.15
-    y2 = 0.05 + 0.24 * np.sin(u2 * np.pi * 1.35) + 0.18 * (u2**1.6)
-    z2 = 0.35 - 0.55 * np.sin(u2 * np.pi)
+    y2 = -0.26 + 0.20 * np.sin(u2 * np.pi * 1.35) + 0.16 * (u2**1.6)
+    z2 = 0.55 - 0.45 * np.sin(u2 * np.pi)
     dx, dy, dz = x2 - x, y2 - y, z2 - z
     yaw = -np.arctan2(dz, max(dx, 1e-4))
     pitch = np.arctan2(dy, max(np.hypot(dx, dz), 1e-4))
     return np.array([x, y, z], dtype=np.float32), float(yaw), float(pitch), u
 
 
-def transform_local_to_world(p, pos, yaw, pitch):
+def transform_local_to_world(p, pos, yaw, pitch, scale=1.0):
+    p = p * scale
     # Pitch around Z, then yaw around Y
     cp, sp = np.cos(pitch), np.sin(pitch)
     x1 = p[:, 0] * cp - p[:, 1] * sp
@@ -522,7 +527,35 @@ class SleighScene:
         self.snow_y = rng.uniform(0.0, 1.0, 55)
         self.snow_spd = rng.uniform(0.06, 0.14, 55)
 
+    def _sky_light(self, t, body, cols, rows):
+        """Cell background colours: night gradient, moon halo and a soft aurora."""
+        u = (np.arange(cols)[None, :] + 0.5) / cols
+        v = (np.arange(rows)[:, None] + 0.5) / rows
+        w = 2 * np.pi * t / LOOP_DURATION  # integer harmonics keep the loop seamless
+        bg = np.array([0.006, 0.010, 0.036]) * (1 - v)[..., None] + np.array([0.020, 0.040, 0.082]) * v[..., None]
+
+        # aurora ribbon drifting slowly across the upper sky
+        yc = 0.30 + 0.07 * np.sin(u * 5.0 + w) + 0.03 * np.sin(u * 11.0 - 2 * w)
+        ribbon = np.exp(-((v - yc) / 0.065) ** 2)
+        curtain = 0.55 + 0.45 * np.sin(u * 17.0 + 3 * w) * np.sin(u * 6.0 - w)
+        aur = ribbon * curtain * np.clip(0.4 + u * 0.9, 0.0, 1.0)
+        tint = np.array([0.020, 0.150, 0.095]) * (1 - 0.5 * ((v - yc) > 0)[..., None]) + np.array([0.040, 0.030, 0.085]) * ((v - yc) > 0)[..., None]
+        bg = bg + 1.2 * aur[..., None] * tint
+
+        # moon halo
+        mx, my, mz = camera_transform(np.asarray([[-0.50, 1.02, 1.15]], dtype=np.float32))
+        aspect = 1.0
+        cx = 0.5 + mx[0] / mz[0] * FOCAL * 0.5 / (cols * self._cw / max(rows * self._ch, 1))
+        cy = CENTER_Y - my[0] / mz[0] * FOCAL * 0.5
+        d2 = ((u - cx) * (cols * self._cw / max(rows * self._ch, 1))) ** 2 + (v - cy) ** 2
+        bg = bg + (np.exp(-d2 / 0.0065) * 0.05 + np.exp(-d2 / 0.035) * 0.08)[..., None] * np.array([0.80, 0.86, 1.0])
+
+        # cold glow where the hills meet the sky; solid cells get a faint tinted base
+        bg = bg + (np.exp(-((v - 0.80) / 0.10) ** 2) * 0.035)[..., None] * np.array([0.5, 0.8, 1.0])
+        return np.clip(bg, 0.0, 1.0)
+
     def render_frame(self, t, cols, rows, cw, ch, boost_t=-99.0):
+        self._cw, self._ch = cw, ch
         char = np.zeros((rows, cols), dtype=np.int32)
         col = np.zeros((rows, cols, 3), dtype=np.float32)
         steady = np.zeros((rows, cols), dtype=bool)
@@ -561,7 +594,7 @@ class SleighScene:
             if 0.0 < u < 1.0:
                 # Sleigh
                 sp, sn, sm, spid = self.sleigh
-                pts_l.append(transform_local_to_world(sp, pos, yaw, pitch))
+                pts_l.append(transform_local_to_world(sp, pos, yaw, pitch, SLEIGH_SCALE))
                 nrm_l.append(transform_local_to_world(sn, np.zeros(3), yaw, pitch))
                 mat_l.append(sm); prt_l.append(spid)
 
@@ -573,18 +606,18 @@ class SleighScene:
                 for idx_d, (d_off, ph_d, is_rud, pbase) in enumerate(deer_offsets):
                     dp, dn, dm, dpid, nose_loc = build_reindeer_frame(t, ph_d, is_rud, pbase)
                     dp_local = dp + d_off
-                    pts_l.append(transform_local_to_world(dp_local, pos, yaw, pitch))
+                    pts_l.append(transform_local_to_world(dp_local, pos, yaw, pitch, SLEIGH_SCALE))
                     nrm_l.append(transform_local_to_world(dn, np.zeros(3), yaw, pitch))
                     mat_l.append(dm); prt_l.append(dpid)
                     if is_rud:
-                        rudolph_world = transform_local_to_world((nose_loc + d_off)[None, :], pos, yaw, pitch)[0]
+                        rudolph_world = transform_local_to_world((nose_loc + d_off)[None, :], pos, yaw, pitch, SLEIGH_SCALE)[0]
 
                 # Glowing golden reins connecting sleigh to reindeer
                 rein_x = np.linspace(0.20, 1.24, 26)
                 rein_y = 0.08 + 0.05 * np.sin((rein_x - 0.20) * 3.0)
                 for rz in (-0.04, 0.04):
                     rp = np.stack([rein_x, rein_y, np.full_like(rein_x, rz)], axis=-1).astype(np.float32)
-                    pts_l.append(transform_local_to_world(rp, pos, yaw, pitch))
+                    pts_l.append(transform_local_to_world(rp, pos, yaw, pitch, SLEIGH_SCALE))
                     nrm_l.append(np.tile([0.0, 0.3, -1.0], (len(rp), 1)))
                     mats_r = np.full(len(rp), MAT_REINS, dtype=np.int32)
                     mat_l.append(mats_r); prt_l.append(np.full(len(rp), 50, dtype=np.int32))
@@ -655,7 +688,9 @@ class SleighScene:
             bright = np.where(is_hill, bright * 0.52 * sky_fade, bright)
             is_moon = part == 10
             is_forest = part >= 60
-            bright = np.where(is_moon | is_forest, bright * sky_fade, bright)
+            far = np.clip(1.30 - 0.30 * (depth - 2.6), 0.40, 1.0)
+            bright = np.where(is_forest, bright * sky_fade * far, bright)
+            bright = np.where(is_moon, np.maximum(bright, 0.9) * 0.95 * sky_fade, bright)
 
             char = np.where(body, c_body, char)
             col = np.where(body[..., None], rgb_grid * bright[..., None], col)
@@ -682,7 +717,8 @@ class SleighScene:
             pulse = 0.8 + 0.35 * np.sin(t * 6.0)
             draw_star_flare(char, col, rcy, rcx, reach=3, rgb=PALETTE[MAT_RUDOLPH_NOSE], strength=pulse)
 
-        return char, np.clip(col, 0.0, 1.35), steady
+        bg = self._sky_light(t, body, cols, rows)
+        return char, np.clip(col, 0.0, 1.35), steady, bg
 
 
 # ==============================================================================
@@ -816,7 +852,7 @@ class AsciiRenderer:
         self.trail = pygame.Surface((width, height))
         self.trail.fill((0, 0, 0))
 
-    def render(self, char, col, steady):
+    def render(self, char, col, steady, bg=None):
         # Longer golden trail fade for stardust wake
         fade = pygame.Surface((self.width, self.height))
         fade.fill((0, 0, 0))
@@ -848,6 +884,10 @@ class AsciiRenderer:
         glow2.set_alpha(80)
         out.blit(glow1, (0, 0), special_flags=pygame.BLEND_ADD)
         out.blit(glow2, (0, 0), special_flags=pygame.BLEND_ADD)
+        if bg is not None:
+            rows, cols = bg.shape[:2]
+            small = pygame.surfarray.make_surface((bg.swapaxes(0, 1) * 255).astype(np.uint8))
+            out.blit(pygame.transform.smoothscale(small, (self.width, self.height)), (0, 0), special_flags=pygame.BLEND_ADD)
         return out
 
 
@@ -894,8 +934,8 @@ def export_video(output_path, width=1080, height=1920):
     print(f"Renderizando {total_frames} frames em {width}x{height} (Reels HD) para {output_path}...")
     for f in range(total_frames):
         t = f / FPS
-        char, col, steady = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch)
-        sky_surf = renderer.render(char, col, steady)
+        frame = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch)
+        sky_surf = renderer.render(*frame)
         frame_buf.blit(sky_surf, (0, 0))
         scroller.draw(frame_buf, t)
         proc.stdin.write(pygame.image.tostring(frame_buf, "RGB"))
@@ -959,8 +999,8 @@ def main():
         if not paused:
             t = (t + dt) % LOOP_DURATION
 
-        char, col, steady = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch, boost_t)
-        sky_surf = renderer.render(char, col, steady)
+        frame = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch, boost_t)
+        sky_surf = renderer.render(*frame)
         screen.blit(sky_surf, (0, 0))
         scroller.draw(screen, t)
         pygame.display.flip()
