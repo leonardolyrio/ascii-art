@@ -240,10 +240,10 @@ class _Composer:
     def draw(self, target, t):
         char, fg, bg = self.scene.frame(t, self.renderer.grid)
         target.blit(self.renderer.render(char, fg, bg), (0, 0))
-        if self.overlay:
-            self.overlay(target, t, char, self.renderer.height)
         if self.panel:
             self.panel.draw(target, t)
+        if self.overlay:
+            self.overlay(target, t, char, self.renderer.height)
 
 
 def _export(comp, path, width, height, duration, fps):

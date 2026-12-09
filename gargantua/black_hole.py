@@ -214,24 +214,20 @@ _fonts = {}
 
 
 def hud(target, t, char, art_h):
-    """Title at the start, live letter counter at the bottom of the art."""
+    """Letter counter under the art, status on the code window title bar."""
     width = target.get_width()
     if width not in _fonts:
-        _fonts[width] = [pygame.font.SysFont("dejavusansmono,consolas,monospace", max(10, width // d))
-                         for d in (21, 36)]
-    big, small = _fonts[width]
+        names = "consolas,dejavusansmono,monospace"
+        _fonts[width] = (pygame.font.SysFont(names, max(10, width // 36)),
+                         pygame.font.SysFont(names, max(9, round(width / 64))))
+    small, bar = _fonts[width]
 
-    alpha = int(255 * (1.0 - progress(t, 2.8, 3.6)))
-    if alpha > 0:
-        title = big.render("python drew gargantua", True, (240, 232, 214))
-        title.set_alpha(alpha)
-        target.blit(title, ((width - title.get_width()) // 2, int(art_h * 0.13)))
+    letters = small.render(f"letters {int((char != 0).sum()):>5}", True, (150, 158, 180))
+    target.blit(letters, (width // 20, art_h - int(width * 0.075)))
 
-    y = art_h - int(width * 0.075)
-    left = small.render(f"letters {int((char != 0).sum()):>5}", True, (150, 158, 180))
-    right = small.render("running · 30 fps", True, (150, 158, 180))
-    target.blit(left, (width // 20, y))
-    target.blit(right, (width - width // 20 - right.get_width(), y))
+    if art_h < target.get_height():                       # hidden with --no-code
+        status = bar.render("running · 30 fps", True, (115, 135, 160))
+        target.blit(status, (width - 24 - status.get_width(), art_h + 8))
 
 
 if __name__ == "__main__":
