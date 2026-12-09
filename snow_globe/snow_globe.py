@@ -720,7 +720,7 @@ class CodeScroller:
             if ln.startswith("def build_pine_tree"):
                 start_idx = i
                 break
-        self.lines = [ln[:86] for ln in raw_lines[start_idx : start_idx + 140] if ln.strip()]
+        self.lines = [ln[:86] for ln in raw_lines[start_idx:] if ln.strip()][: round(2.0 * LOOP_DURATION)]
         if not self.lines:
             self.lines = ["def snow_globe(): pass"]
 
@@ -786,11 +786,14 @@ class CodeScroller:
         title = self.header_font.render("snow_globe.py", True, (115, 135, 160))
         panel.blit(title, (78, (header_h - title.get_height()) // 2))
 
+        status = self.header_font.render(f"running · {FPS} fps", True, (115, 135, 160))
+        panel.blit(status, (self.width - 24 - status.get_width(), (header_h - status.get_height()) // 2))
+
         # Smooth scroll strictly clipped below the header bar
         view_y = header_h + 6
         panel.set_clip(pygame.Rect(0, view_y, self.width, self.height - view_y))
-        scroll_px = (t * (self.line_h * 2.2)) % self.total_h
-        y_cursor = view_y - (self.total_h - scroll_px) % self.total_h
+        scroll_px = (t % LOOP_DURATION) / LOOP_DURATION * self.total_h
+        y_cursor = view_y - scroll_px
         while y_cursor < self.height:
             for lsurf in self.line_surfs:
                 if y_cursor + self.line_h > view_y and y_cursor < self.height:
@@ -864,7 +867,7 @@ class AsciiRenderer:
 # Main Loop & High-Quality Reels MP4 Export
 # ==============================================================================
 def build_composite(width, height, font_px_globe, font_px_code):
-    globe_h = int(height * 0.62)
+    globe_h = int(height * 0.70)
     code_h = height - globe_h
     renderer = AsciiRenderer(width, globe_h, font_px=font_px_globe)
     scroller = CodeScroller(width, code_h, font_px=font_px_code)
