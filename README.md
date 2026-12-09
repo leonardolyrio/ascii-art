@@ -22,9 +22,9 @@ Coleção de animações **3D procedurais em ASCII e Micro-ASCII** feitas do zer
 ## O que tem em cada projeto
 
 ### 1. `gargantua/` — Buraco Negro (estilo Interestelar)
-- **Nascimento em 4 fases:** começa com uma singularidade girando em espiral, implode abrindo o horizonte de eventos preto e dispara o **disco de acreção** largo pelos dois lados.
-- **Lente gravitacional e efeito Doppler:** arcos de luz dobrados por cima e por baixo da sombra, com o lado que se aproxima brilhando branco-quente e o lado que se afasta em âmbar/carmesim.
-- **Micro-ASCII vetorizado:** renderização analítica por célula em alta densidade com inclinação diagonal (`-22°`) e *double-bloom* reforçado.
+- **Ray tracing:** o código segue os raios de luz ao redor do buraco negro. A sombra, o disco curvado por cima dela e os arcos de lente gravitacional saem desse cálculo, com ajustes artísticos de cor, brilho e formato.
+- **Formação rápida:** começa num anel fino de luz e abre o disco de acreção inclinado em menos de 3 segundos (loop de 12 s).
+- **Motor separado:** `black_hole.py` usa o `ascii_engine.py` da mesma pasta (renderização, bloom, painel de código e export).
 
 ### 2. `santa_sleigh/` — Trenó com Renas & Floresta
 - **Céu noturno e lua crescente 3D:** estrelas cintilantes, neve caindo devagar e uma floresta de **13 pinheiros em camadas** + vegetação sobre colinas nevadas na base.
@@ -38,6 +38,8 @@ Coleção de animações **3D procedurais em ASCII e Micro-ASCII** feitas do zer
 ---
 
 ## Como funciona por baixo dos panos
+
+> O fluxo abaixo vale para o trenó e o globo de neve. O Gargantua traça os raios uma vez por tamanho de grade e anima só a luz do disco.
 
 Toda a cena é calculada frame a frame em **30 FPS** usando álgebra linear vetorizada em NumPy e convertida para caracteres antes de ir para a tela:
 
@@ -102,7 +104,7 @@ python snow_globe/snow_globe.py
 * `S` — Salvar screenshot `.png`
 * `Esc` — Fechar
 
-### 3. Exportar vídeo em Full HD Vertical (`1080×1920`, H.264 CRF 14)
+### 3. Exportar vídeo em Full HD Vertical (`1080×1920`, H.264)
 
 Se ainda não tiver o FFmpeg no Windows, instale com `winget install Gyan.FFmpeg` e reabra o terminal. Depois, rode:
 
@@ -120,6 +122,7 @@ python snow_globe/snow_globe.py --export merry_christmas_reels.mp4
 ```text
 ascii-art/
 ├── gargantua/
+│   ├── ascii_engine.py
 │   ├── black_hole.py
 │   ├── gargantua_reels.mp4
 │   └── preview.gif
