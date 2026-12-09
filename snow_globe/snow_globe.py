@@ -33,12 +33,12 @@ LOOP_DURATION = 18.0
 FPS = 30
 
 # Timeline (seconds)
-T_BASE = (0.2, 1.8)                     # Wooden & gold base builds up
-T_SCENE = (1.4, 3.2)                    # Cabin & pine tree grow inside
-T_DOME = (2.8, 4.2)                     # Glass dome sweeps closed
-T_DECOR = (4.0, 5.2)                    # Ornaments & star pop on with flash
-T_SNOW = (4.3, 5.4)                     # Snow & chimney smoke start AFTER dome closes
-T_MSG = 8.0                             # Message starts typing out
+T_BASE = (-1.2, 0.3)                    # Wooden & gold base builds up
+T_SCENE = (-0.6, 1.1)                   # Cabin & pine tree grow inside
+T_DOME = (-0.3, 1.4)                    # Glass dome sweeps closed
+T_DECOR = (1.1, 1.8)                    # Ornaments & star pop on with flash
+T_SNOW = (0.9, 2.0)                     # Snow & chimney smoke start
+T_MSG = 3.0                             # Message starts typing out
 GUST_TIMES = (6.2, 12.2)                # Automatic snow-swirl gusts
 
 # ASCII character ramps (dark -> bright)
@@ -97,8 +97,8 @@ PALETTE = np.array(
 WHITE = np.array([1.0, 1.0, 1.0], dtype=np.float32)
 
 # Camera framing for the top globe section
-FOCAL = 2.65
-CENTER_Y = 0.46
+FOCAL = 2.35
+CENTER_Y = 0.49
 GLOBE_RADIUS = 0.88
 GLOBE_CENTER_Y = 0.14
 
@@ -273,8 +273,8 @@ def build_cabin(offset_x=0.25, offset_z=-0.02):
         ("z", "y", w / 2, [1, 0, 0], 43),
     ]
     for ax1, ax2, fixed, norm, pid in walls:
-        u = np.linspace(-w / 2 if ax1 == "x" else -d / 2, w / 2 if ax1 == "x" else d / 2, 14)
-        v = np.linspace(y0, y0 + h, 11)
+        u = np.linspace(-w / 2 if ax1 == "x" else -d / 2, w / 2 if ax1 == "x" else d / 2, 34)
+        v = np.linspace(y0, y0 + h, 28)
         U, V = np.meshgrid(u, v)
         coords = np.zeros((U.size, 3), dtype=np.float32)
         if ax1 == "x":
@@ -289,7 +289,7 @@ def build_cabin(offset_x=0.25, offset_z=-0.02):
         norms.append(np.tile(norm, (len(coords), 1)))
         wall_mats = np.full(len(coords), MAT_CABIN_WALL, dtype=np.int32)
         if pid == 40:
-            win = (np.abs(U.ravel()) < 0.045) & (V.ravel() > y0 + 0.05) & (V.ravel() < y0 + 0.14)
+            win = (np.abs(U.ravel()) > 0.009) & (np.abs(U.ravel()) < 0.065) & (V.ravel() > y0 + 0.035) & (V.ravel() < y0 + 0.15)
             wall_mats[win] = MAT_WINDOW
         elif pid in (42, 43):
             win = (np.abs(U.ravel()) < 0.04) & (V.ravel() > y0 + 0.06) & (V.ravel() < y0 + 0.13)
@@ -329,19 +329,6 @@ def build_cabin(offset_x=0.25, offset_z=-0.02):
         np.concatenate(parts),
         chimney_top,
     )
-
-
-def build_glass_dome():
-    """Creates the spherical glass dome shell (thin rim + sleek specular arc)."""
-    phi = np.linspace(-0.72, np.pi / 2 - 0.02, 58)
-    theta = np.linspace(0, 2 * np.pi, 110, endpoint=False)
-    P, T = np.meshgrid(phi, theta)
-    x = GLOBE_RADIUS * np.cos(P) * np.cos(T)
-    y = GLOBE_CENTER_Y + GLOBE_RADIUS * np.sin(P)
-    z = GLOBE_RADIUS * np.cos(P) * np.sin(T)
-    pts = np.stack([x, y, z], axis=-1).reshape(-1, 3)
-    norms = np.stack([np.cos(P) * np.cos(T), np.sin(P), np.cos(P) * np.sin(T)], axis=-1).reshape(-1, 3)
-    return pts.astype(np.float32), norms.astype(np.float32)
 
 
 # ==============================================================================
@@ -397,12 +384,12 @@ class SnowSystem:
 
 
 class BgStars:
-    def __init__(self, count=42, seed=99):
+    def __init__(self, count=150, seed=99):
         rng = np.random.default_rng(seed)
         self.x = rng.uniform(0.04, 0.96, count)
         self.y = rng.uniform(0.04, 0.90, count)
         dist = np.hypot(self.x - 0.5, self.y - 0.46)
-        keep = dist > 0.28
+        keep = dist > 0.33
         self.x, self.y = self.x[keep], self.y[keep]
         self.phase = rng.uniform(0, 2 * np.pi, len(self.x))
         self.freq = rng.uniform(1.6, 3.8, len(self.x))
@@ -466,10 +453,95 @@ class SnowGlobeScene:
         self.base = build_base()
         self.ground = build_snow_ground()
         self.tree = build_pine_tree()
-        self.cabin = build_cabin()
-        self.dome_pts, self.dome_norms = build_glass_dome()
+        # the cabin is enlarged around its footing so the windows read on a phone
+        cp, cn, cm, cpid, chim = build_cabin()
+        foot = np.array([0.25, -0.50, -0.02], dtype=np.float32)
+        grow = lambda q: ((q - foot) * 1.38 + foot + np.array([0.07, 0.0, -0.06])).astype(np.float32)
+        self.cabin = (grow(cp), cn, cm, cpid, grow(np.asarray(chim)))
         self.snow = SnowSystem()
         self.bg_stars = BgStars()
+
+    def _paint_light(self, t, char, col, steady, body, cols, rows, cw, ch):
+        """Colours the background of each cell and draws the glass over the scene."""
+        height = rows * ch
+        px = (np.arange(cols)[None, :] + 0.5) * cw
+        py = (np.arange(rows)[:, None] + 0.5) * ch
+
+        def project(point):
+            x, y, z = camera_transform(np.asarray([point], dtype=np.float32), t)
+            k = FOCAL * 0.5 / z[0] * height
+            return cols * cw * 0.5 + x[0] * k, CENTER_Y * height - y[0] * k, z[0]
+
+        def halo(point_xy, radius):
+            d2 = (px - point_xy[0]) ** 2 + (py - point_xy[1]) ** 2
+            return np.exp(-d2 / radius**2)
+
+        gx, gy, gz = project((0.0, GLOBE_CENTER_Y, 0.0))
+        radius = FOCAL * 0.5 * GLOBE_RADIUS / np.sqrt(gz**2 - GLOBE_RADIUS**2) * height
+        nx, ny = (px - gx) / radius, (py - gy) / radius
+        r = np.hypot(nx, ny)
+
+        # sky: deep navy gradient with a soft halo behind the globe
+        v = np.broadcast_to(py / height, (rows, cols))[..., None]
+        bg = np.array([0.008, 0.012, 0.040]) * (1 - v) + np.array([0.020, 0.045, 0.085]) * v
+        bg = bg + np.exp(-((r - 1.0) / 0.28) ** 2)[..., None] * np.array([0.012, 0.030, 0.065])
+
+        # the glass closes from the bottom up
+        g_dome = progress(t, *T_DOME)
+        base_top = project((0.0, -0.49, -0.50))[1]
+        closed = (py >= gy + radius - 2.0 * radius * g_dome) & (py < base_top)
+        inside = (r < 1.0) & closed
+
+        # night air inside the glass, brighter toward the rim (fresnel)
+        fres = np.clip(r, 0.0, 1.0) ** 6
+        air = np.array([0.018, 0.040, 0.095]) + fres[..., None] * np.array([0.050, 0.130, 0.220])
+        bg = np.where(inside[..., None], air, bg)
+
+        # warm light spilling from the cabin windows, and from the tree star
+        if progress(t, *T_SCENE) > 0.5:
+            cp, _, cm, _, _ = self.cabin
+            win = cp[cm == MAT_WINDOW].mean(axis=0)
+            wx, wy, _ = project(win)
+            flicker = 0.92 + 0.08 * np.sin(t * 7.0) * np.sin(t * 3.1)
+            warm = halo((wx, wy), radius * 0.18) * 0.46 + halo((wx, wy + radius * 0.10), radius * 0.50) * 0.17
+            bg = bg + (warm * flicker * inside)[..., None] * np.array([1.0, 0.52, 0.14])
+        if progress(t, *T_DECOR) > 0.4:
+            sx, sy, _ = project(self.tree[4])
+            bg = bg + (halo((sx, sy), radius * 0.15) * 0.22)[..., None] * np.array([1.0, 0.82, 0.35])
+
+        # tinted cell backgrounds give the solid pieces some volume
+        bg = bg + col * (body * 0.17)[..., None]
+
+        # rim: strokes follow the curve, lit from the upper left
+        ang = np.arctan2(-ny, nx)
+        rim = (np.abs(r - 0.985) < 0.5 * ch / radius) & closed & ~body
+        tx, ty = -ny, nx
+        stroke = np.where(
+            np.abs(ty) > 2 * np.abs(tx), ord("|"),
+            np.where(np.abs(tx) > 2 * np.abs(ty), np.where(ny < 0, ord("-"), ord("_")),
+                     np.where(tx * ty > 0, ord("\\"), ord("/")))) - CHAR_OFFSET
+        key = 0.5 + 0.5 * np.cos(ang - 2.35)
+        back = np.exp(-((ang + 0.65) / 0.55) ** 2)
+        shine = np.clip(0.45 + 0.55 * key**2 + 0.35 * back, 0.0, 1.0)
+        rim_rgb = np.array([0.55, 0.82, 1.0]) * shine[..., None]
+        char[rim] = stroke[rim]
+        col[rim] = rim_rgb[rim]
+        steady[rim] = True
+
+        # reflections: a long crescent upper left, a short one lower right
+        def crescent(mid_r, thick, mid_ang, span):
+            da = np.angle(np.exp(1j * (ang - mid_ang)))
+            return np.exp(-((r - mid_r) / thick) ** 2 - (da / span) ** 4)
+
+        glint = (crescent(0.86, 0.035, 2.45, 0.42) + crescent(0.89, 0.025, -0.75, 0.22) * 0.55
+                 + halo((gx - radius * 0.40, gy - radius * 0.70), radius * 0.045) * 0.9)
+        glint = glint * inside
+        bg = bg + (glint * 0.26)[..., None] * np.array([0.70, 0.86, 1.0])
+        mark = (glint > 0.45) & ~body
+        char[mark] = stroke[mark]
+        col[mark] = np.array([0.92, 0.97, 1.0]) * np.clip(glint[mark], 0.0, 1.0)[:, None]
+        steady[mark] = True
+        return bg
 
     def render_frame(self, t, cols, rows, cw, ch, manual_gust_t=-99.0):
         char = np.zeros((rows, cols), dtype=np.int32)
@@ -512,7 +584,7 @@ class SnowGlobeScene:
             pts_l.append(tp[mt]); nrm_l.append(tn[mt]); mat_l.append(tm[mt]); prt_l.append(tpid[mt]); fl_l.append(fl_t)
 
             cp, cn, cm, cpid, chim_top = self.cabin
-            y_cab_cut = -0.51 + g_sc * 0.42
+            y_cab_cut = -0.51 + g_sc * 0.60
             mc = cp[:, 1] <= y_cab_cut
             fl_c = np.clip(1.0 - abs(cp[mc, 1] - y_cab_cut) / 0.08, 0.0, 1.0) * (1.0 - g_sc)
             pts_l.append(cp[mc]); nrm_l.append(cn[mc]); mat_l.append(cm[mc]); prt_l.append(cpid[mc]); fl_l.append(fl_c)
@@ -561,6 +633,8 @@ class SnowGlobeScene:
             depth_grid[iy, ix] = z[idx]
             lum_grid[iy, ix] = lum
             rgb_grid[iy, ix] = rgb
+            mat_grid = np.full((rows, cols), -1, dtype=np.int32)
+            mat_grid[iy, ix] = M[idx]
             depth = depth_grid
             body = part >= 0
 
@@ -588,6 +662,15 @@ class SnowGlobeScene:
 
             c_body = np.where(edge, outline_char(gx, gy), fill_c)
             bright = np.where(edge, np.maximum(0.85, lum_grid), 0.45 + 0.65 * lum_grid)
+
+            # calm textures on the cabin so its shape and windows stand out
+            wall = (mat_grid == MAT_CABIN_WALL) & ~edge
+            roof = (mat_grid == MAT_CABIN_ROOF) & ~edge
+            window = mat_grid == MAT_WINDOW
+            c_body = np.where(wall, ord("=") - CHAR_OFFSET, c_body)
+            c_body = np.where(roof, np.where(h % 4 == 0, ord("^"), ord("~")) - CHAR_OFFSET, c_body)
+            c_body = np.where(window, ord("#") - CHAR_OFFSET, c_body)
+            bright = np.where(wall, bright * 0.62, np.where(window, 1.3, bright))
             char = np.where(body, c_body, char)
             col = np.where(body[..., None], rgb_grid * bright[..., None], col)
             steady |= body
@@ -622,43 +705,8 @@ class SnowGlobeScene:
                     char[qy, qx] = ord("o" if age < 0.45 else ".") - CHAR_OFFSET
                     col[qy, qx] = PALETTE[MAT_SMOKE] * fade
 
-        # 4. Glass dome (delicate thin rim + sleek specular arc)
-        g_dome = progress(t, *T_DOME)
-        if g_dome > 0.01:
-            dp = self.dome_pts
-            dn = self.dome_norms
-            y_dome_cut = -0.55 + g_dome * 1.65
-            md = dp[:, 1] <= y_dome_cut
-            dx_w, dy_w, dz_w = camera_transform(dp[md], t)
-            yaw = 0.28 * np.sin(t * 0.45)
-            dn_rot = rotate_y(dn[md], yaw)
-
-            rim = np.abs(dn_rot[:, 2]) < 0.16
-            glint = (
-                (dn_rot[:, 0] > -0.58)
-                & (dn_rot[:, 0] < -0.44)
-                & (dn_rot[:, 1] > 0.28)
-                & (dn_rot[:, 1] < 0.62)
-                & (dn_rot[:, 2] < -0.35)
-            )
-            show_glass = rim | glint
-
-            qx = ((0.5 + dx_w[show_glass] / np.maximum(dz_w[show_glass], 0.2) * FOCAL * 0.5 / aspect) * cols).astype(np.int32)
-            qy = ((CENTER_Y - dy_w[show_glass] / np.maximum(dz_w[show_glass], 0.2) * FOCAL * 0.5) * rows).astype(np.int32)
-            ok = (qx >= 0) & (qx < cols) & (qy >= 0) & (qy < rows)
-            qx, qy = qx[ok], qy[ok]
-            is_glint = glint[show_glass][ok]
-            front_glass = dz_w[show_glass][ok] < depth[qy, qx]
-            qx, qy, is_glint = qx[front_glass], qy[front_glass], is_glint[front_glass]
-
-            g_char = np.where(is_glint, ord("/") - CHAR_OFFSET, ord(".") - CHAR_OFFSET)
-            char[qy, qx] = np.where(char[qy, qx] == 0, g_char, char[qy, qx])
-            col[qy, qx] = np.where(
-                is_glint[:, None],
-                WHITE * 0.72,
-                np.maximum(col[qy, qx], PALETTE[MAT_GLASS] * 0.68),
-            )
-            steady[qy, qx] = True
+        # 4. Night sky, glass sphere with reflections and warm cabin light
+        bg = self._paint_light(t, char, col, steady, body, cols, rows, cw, ch)
 
         # 5. Star flare on top of the pine tree
         if progress(t, *T_DECOR) > 0.4:
@@ -673,7 +721,7 @@ class SnowGlobeScene:
         if t >= T_MSG:
             n_chars = min(len(MESSAGE), int((t - T_MSG) * 12.0) + 1)
             msg = MESSAGE[:n_chars]
-            my = rows - 2
+            my = int(rows * 0.915)
             mx0 = max(0, (cols - len(MESSAGE)) // 2)
             for i, ch_m in enumerate(msg):
                 if ch_m == " ":
@@ -689,7 +737,7 @@ class SnowGlobeScene:
                         col[my, xx] = PALETTE[MAT_BASE_GOLD] * 1.1
                     steady[my, xx] = True
 
-        return char, np.clip(col, 0.0, 1.35), steady
+        return char, np.clip(col, 0.0, 1.35), steady, np.clip(bg, 0.0, 1.0)
 
 
 # ==============================================================================
@@ -829,7 +877,7 @@ class AsciiRenderer:
         self.trail = pygame.Surface((width, height))
         self.trail.fill((0, 0, 0))
 
-    def render(self, char, col, steady):
+    def render(self, char, col, steady, bg=None):
         fade = pygame.Surface((self.width, self.height))
         fade.fill((0, 0, 0))
         fade.set_alpha(165)
@@ -860,6 +908,11 @@ class AsciiRenderer:
         glow2.set_alpha(80)
         out.blit(glow1, (0, 0), special_flags=pygame.BLEND_ADD)
         out.blit(glow2, (0, 0), special_flags=pygame.BLEND_ADD)
+        if bg is not None:
+            rows, cols = bg.shape[:2]
+            small = pygame.surfarray.make_surface((bg.swapaxes(0, 1) * 255).astype(np.uint8))
+            soft = pygame.transform.smoothscale(small, (self.width, self.height))
+            out.blit(soft, (0, 0), special_flags=pygame.BLEND_ADD)
         return out
 
 
@@ -906,8 +959,8 @@ def export_video(output_path, width=1080, height=1920):
     print(f"Renderizando {total_frames} frames em {width}x{height} (Reels HD) para {output_path}...")
     for f in range(total_frames):
         t = f / FPS
-        char, col, steady = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch)
-        globe_surf = renderer.render(char, col, steady)
+        frame = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch)
+        globe_surf = renderer.render(*frame)
         frame_buf.blit(globe_surf, (0, 0))
         scroller.draw(frame_buf, t)
         proc.stdin.write(pygame.image.tostring(frame_buf, "RGB"))
@@ -972,8 +1025,8 @@ def main():
         if not paused:
             t = (t + dt) % LOOP_DURATION
 
-        char, col, steady = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch, manual_gust_t)
-        globe_surf = renderer.render(char, col, steady)
+        frame = scene.render_frame(t, renderer.cols, renderer.rows, renderer.cw, renderer.ch, manual_gust_t)
+        globe_surf = renderer.render(*frame)
         screen.blit(globe_surf, (0, 0))
         scroller.draw(screen, t)
         pygame.display.flip()
